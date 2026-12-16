@@ -43,7 +43,7 @@
 .pcf-search-result span{font-size:13px;line-height:1.5;color:#765e64}
 .pcf-search-hint{color:#765e64;font-size:13px;margin:10px 0}
  .lamps-home-gallery{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:14px 0 18px}.lamps-home-gallery img{display:block;width:100%;height:240px;object-fit:cover;object-position:center;border-radius:8px;background:#f8e9e7}@media(max-width:650px){.lamps-home-gallery{gap:4px}.lamps-home-gallery img{height:145px;border-radius:5px}}
-</style></head>
+</style><style>@media(max-width:600px){.header-inner{flex-wrap:wrap;gap:10px}.header-actions{flex-wrap:wrap;max-width:100%;min-width:0}#pcf-more-languages{min-width:0;max-width:110px!important;width:100px}}</style></head>
 <body>
 <header class="site-header">
   <div class="header-inner">
@@ -315,14 +315,13 @@ fetch("https://assets.mailerlite.com/jsonp/2684123/forms/200422894518404340/take
  document.querySelectorAll('.lang').forEach(b=>b.addEventListener('click',()=>setTimeout(render,0)));
  if(new URLSearchParams(location.search).has('search')){panel.classList.add('open');toggle.setAttribute('aria-expanded','true');input.value=new URLSearchParams(location.search).get('search')||'';render();}
 })();
-</script><script src="script.js"></script>
+</script><script src="script.js?v=20261215"></script>
 <script>
 (function(){
-const select=document.getElementById('pcf-more-languages');
-const nodes=[...document.querySelectorAll('[data-es][data-en]')];
-const note=document.createElement('p');note.style.cssText='text-align:center;font-size:13px;padding:8px 16px;margin:0;background:#fff8f7;color:#663943';note.hidden=true;document.querySelector('.site-header').after(note);
+const note=document.createElement('p');note.style.cssText='text-align:center;font-size:13px;padding:8px 16px;margin:0;background:#fff8f7;color:#663943';document.querySelector('.site-header').after(note);
 const messages={fr:'Traduction partielle : certains textes et articles restent en espagnol ou en anglais.',it:'Traduzione parziale: alcuni testi e articoli restano in spagnolo o inglese.',ko:'부분 번역: 일부 텍스트와 글은 스페인어 또는 영어로 제공됩니다.','zh-CN':'部分翻译：部分文字和文章仍以西班牙语或英语提供。'};
-select.addEventListener('change',()=>{const l=select.value;if(!messages[l]){document.querySelector('.lang[data-lang="es"]').click();return;}document.documentElement.lang=l;nodes.forEach(el=>{el.textContent=el.getAttribute('data-'+l)||el.dataset.en});document.querySelectorAll('.lang').forEach(b=>b.classList.remove('active'));note.textContent=messages[l];note.hidden=false;});
-document.querySelectorAll('.lang').forEach(b=>b.addEventListener('click',()=>{select.value='';note.hidden=true;}));
+function refresh(){const msg=messages[document.documentElement.lang];note.hidden=!msg;note.textContent=msg||'';}
+refresh();new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 })();
-</script></body></html>
+</script>
+</body></html>
