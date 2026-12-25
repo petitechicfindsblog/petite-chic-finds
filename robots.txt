@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://petitechicfinds.com/sitemap.xml
+Sitemap: https://petitechicfinds.com/sitemap-locales.xml
