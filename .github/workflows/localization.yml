@@ -1,0 +1,45 @@
+name: Validate localized blog
+on:
+  push:
+    branches: [main, localization-six-languages]
+    paths:
+      - '*.html'
+      - 'articles/*.html'
+      - 'es/**'
+      - 'en/**'
+      - 'fr/**'
+      - 'it/**'
+      - 'ko/**'
+      - 'zh-CN/**'
+      - 'locale*'
+      - 'sitemap-locales.xml'
+      - 'tools/validate_locales.py'
+      - 'tools/localize.py'
+      - 'tools/test_locale_js.cjs'
+      - 'tools/test_locale_browser.py'
+      - '.github/workflows/localization.yml'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install validation runtime
+        run: pip install 'lxml==5.4.0' 'playwright==1.51.0'
+      - name: Check static pages, affiliate links, assets, SEO and search
+        run: python tools/validate_locales.py
+      - name: Test locale navigation and search
+        run: node tools/test_locale_js.cjs
+      - name: Install Chromium for real browser checks
+        run: python -m playwright install --with-deps chromium
+      - name: Verify mobile and desktop browser navigation
+        run: python tools/test_locale_browser.py
+      - name: Require completed editorial review before merge
+        run: python tools/validate_locales.py --require-reviewed

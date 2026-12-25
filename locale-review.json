@@ -1,0 +1,27 @@
+{
+  "original_sha256": {
+    "index.html": "fac3212dc6786df89ab0d27ca813867468085044edccd7e2e7ca97c2c020e5e3",
+    "contacto.html": "d249f832b5ae0e44512f9164aefbf5a4844ed7c90245da27300ff3c860e73707",
+    "politica-de-privacidad.html": "5798f4dbbcf2ceeee4270b254f7d142f62e81caa5e7822a261d13cf1bb9057b4",
+    "articles/10-chic-amazon-accessories.html": "6457453faed2ab714b3f905be07ffdb8ea54d64b5d1b1ad0dfdb85f9c78d36c2",
+    "articles/5-chic-sweater-jeans-outfits-tinacus.html": "2d73eb21632b3ea85f96d615b93fcf8284849ab988d9862ff292bcb9c69931f8",
+    "articles/5-chic-table-lamps-cozy-home.html": "2a08e4643469c7b6e97b90b00cfa7b82e264ec79d3ab57500830fcc2f16b5af7",
+    "articles/5-chic-winter-jackets-coats.html": "c6d139552d3b4a2fa054ffa7c1139a6616c29cc8fde3d2b6135bdfbad15ff778",
+    "articles/5-kitchen-organization-finds.html": "52a9b12d6ef2d8b9dcaed96330d14c84125938ffaf9ab1e845d94e41b3eec684",
+    "articles/5-perfumes-para-todos-los-bolsillos.html": "454b5717baf8a0790f375fa064f2753164ff3545a010f90b8a7179e7745592ca",
+    "articles/6-smallable-chic-picks.html": "f3f2940bf8f5898368c94a62806f1a4063fc2b54e611459d8cedbfefe806703d",
+    "articles/6-tinacus-shoes-to-elevate-your-wardrobe.html": "374550ab6d231082706d92433e9472d0a076630144d43c16b67a8253ab734e1a",
+    "articles/8-ideas-elegantes-decoracion-navidad.html": "52147c0e3529923111ba517319d3ac2bffe2ff46a7c060b573799ab073f05de1",
+    "articles/8-zapatos-elegantes-tinacus-petite-chic-finds.html": "00534c6edecd7439dc6d0f2c395184a046886e603f6df960ac2305d7bce9e3a4",
+    "articles/9-smart-chic-finds-small-spaces.html": "af5ad115ee2cc29a7667c5ba5ec7a0aa8401f78a420d9215777dfcf7e158459e",
+    "articles/chic-amazon-gift-ideas-for-her.html": "b64c4768947d203f48d703a13c443bd01aba025bbac839ba590cf38e4b1ac18d",
+    "articles/espacios-pequenos-grandes-ideas.html": "59b2510bfae11a8bc1d5ebe6703a9dfbfd7c8f3f5dcde3abab0cce434ffe4959",
+    "articles/faldas-midi-petite.html": "3391dbfb80324384d86bcc9f7aae8d5b98ebd9eeb08af6ebaf8e7b804b342c1f",
+    "articles/heritage-chic-8-essential-pieces.html": "c396eafc33ed0a61f8a80525c49ef5da5ce1fd84ca9742c3bbf65f0adb9bc5b0",
+    "articles/petite-active-chic-5-conjuntos.html": "2e190c1fcba213a661edfc6cdabe43eb57056db83d3fd2d329f0d147bde83f7c",
+    "articles/petite-holiday-elegance.html": "16e5aaafe7d81a5302278e9f9ba3d1850aeb6365477259d573709c1451d2ff82",
+    "articles/vestido-midi-petite.html": "cbac6e98f1d4d5cd1098314bab28ab9780e0c4fa798c10f228027e78d8235d79"
+  },
+  "pending_editorial_review": [],
+  "note": "All 126 static locale pages received contextual editorial and accessibility review against the original source. Maintain translations manually; automated validation does not guarantee native-level fluency."
+}
