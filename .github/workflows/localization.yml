@@ -1,51 +1,40 @@
-name: Generate localized blog
+name: Validate localized blog
 on:
   push:
     branches: [main, localization-six-languages]
     paths:
       - '*.html'
       - 'articles/*.html'
+      - 'es/**'
+      - 'en/**'
+      - 'fr/**'
+      - 'it/**'
+      - 'ko/**'
+      - 'zh-CN/**'
+      - 'locale*'
+      - 'sitemap-locales.xml'
+      - 'tools/validate_locales.py'
       - 'tools/localize.py'
-      - 'tools/activate_locales.py'
+      - 'tools/test_locale_js.cjs'
       - '.github/workflows/localization.yml'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
-concurrency:
-  group: localization-${{ github.ref }}
-  cancel-in-progress: false
+  contents: read
 jobs:
-  generate:
+  validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install translation runtime
-        run: pip install 'argostranslate==1.9.6' 'langdetect==1.0.9' 'lxml==5.4.0'
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.local/share/argos-translate
-            ~/.cache/argos-translate
-            .pcf-cache
-          key: translations-v1-${{ github.sha }}
-          restore-keys: translations-v1-
-      - name: Generate all locale pages
-        env:
-          ARGOS_DEVICE_TYPE: cpu
-          OMP_NUM_THREADS: '2'
-        run: python tools/localize.py
-      - name: Activate original URL routing
-        run: python tools/activate_locales.py
-      - name: Commit generated pages only after validation
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add es en fr it ko zh-CN locale-pages.json sitemap-locales.xml index.html articles/*.html contacto.html politica-de-privacidad.html robots.txt
-          if ! git diff --cached --quiet; then
-            git commit -m "Build six localized versions of Petite Chic Finds"
-            git push
-          fi
+      - name: Install validation runtime
+        run: pip install 'lxml==5.4.0'
+      - name: Check static pages, affiliate links, assets, SEO and search
+        run: python tools/validate_locales.py
+      - name: Test locale navigation and search
+        run: node tools/test_locale_js.cjs
+      - name: Require completed editorial review before merge
+        run: python tools/validate_locales.py --require-reviewed

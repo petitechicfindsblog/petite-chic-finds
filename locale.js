@@ -34,7 +34,7 @@
   }[locale];
   input.placeholder=copy[0];hint.textContent=copy[1];
   const normalize=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  const seen=new Set(),entries=[];
+  const seen=new Set();let entries=[];
   document.querySelectorAll('main a[href^="articles/"]').forEach(a=>{
     const href=a.getAttribute('href');if(seen.has(href))return;seen.add(href);
     const section=a.closest('article')||a.closest('.article-inline')||a.closest('section')||a.parentElement;
@@ -50,5 +50,18 @@
   }
   toggle.addEventListener('click',()=>{const open=panel.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));if(open){input.focus();render()}});
   input.addEventListener('input',render);
+  // Search the checked-in localized article text and product headings. The visible
+  // homepage cards remain an immediate fallback if the index cannot be loaded.
+  fetch('/'+locale+'/search-index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(index=>{
+    if(!Array.isArray(index))return;
+    const valid=index.filter(entry=>entry && typeof entry.href==='string' &&
+      /^articles\/[a-z0-9-]+\.html$/.test(entry.href) &&
+      typeof entry.title==='string' && typeof entry.description==='string' &&
+      typeof entry.keywords==='string');
+    if(valid.length!==index.length||!valid.length)return;
+    entries=valid.map(entry=>({href:'/'+locale+'/'+entry.href,title:entry.title,
+      desc:entry.description,search:normalize([entry.title,entry.description,entry.keywords,entry.href].join(' '))}));
+    render();
+  }).catch(()=>{});
   if(new URLSearchParams(location.search).has('search')){panel.classList.add('open');toggle.setAttribute('aria-expanded','true');input.value=new URLSearchParams(location.search).get('search');render()}
 })();
