@@ -37,7 +37,7 @@
   const seen=new Set(),entries=[];
   document.querySelectorAll('main a[href^="articles/"]').forEach(a=>{
     const href=a.getAttribute('href');if(seen.has(href))return;seen.add(href);
-    const section=a.closest('section')||a.parentElement;
+    const section=a.closest('article')||a.closest('.article-inline')||a.closest('section')||a.parentElement;
     const title=section.querySelector('h2,h3')?.textContent.trim()||a.textContent.trim()||a.getAttribute('aria-label')||a.querySelector('img')?.alt||href;
     const desc=section.querySelector('p:not(.eyebrow)')?.textContent.trim()||'';
     entries.push({href,title,desc,search:normalize([title,desc,section.textContent,href].join(' '))});
