@@ -34,8 +34,9 @@ class Translate:
             DetectorFactory.seed=0
             self.detect=detect
             import argostranslate.package as pkg
-            import argostranslate.translate as trans
-            self.trans=trans
+            import ctranslate2
+            self.ctranslate2=ctranslate2
+            self.engines={}
             installed={(p.from_code,p.to_code) for p in pkg.get_installed_packages()}
             required={('es','en'),('en','es'),('en','fr'),('en','it'),('en','ko'),('en','zh')}
             if required-installed:
@@ -45,6 +46,47 @@ class Translate:
                     p=next((p for p in packages if (p.from_code,p.to_code)==pair),None)
                     if not p: raise RuntimeError(f'No translation model for {pair}')
                     pkg.install_from_path(p.download())
+            self.packages={(p.from_code,p.to_code):p for p in pkg.get_installed_packages()}
+
+    def direct(self,text,source,dest):
+        # Use the package's CTranslate2 inference model and its text tokenizer.
+        # Never deserialize the obsolete Stanza/PyTorch pickle checkpoints.
+        key=(source,dest)
+        pkg=self.packages[key]
+        if key not in self.engines:
+            self.engines[key]=self.ctranslate2.Translator(
+                str(pkg.package_path / 'model'), device='cpu',
+                inter_threads=1, intra_threads=2)
+        pieces=[]
+        for paragraph in text.splitlines():
+            if not paragraph.strip(): continue
+            sentences=re.split(r'(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ¿¡])',paragraph)
+            for sentence in sentences:
+                tokens=pkg.tokenizer.encode(sentence)
+                if len(tokens)>400:
+                    # Split the few unusually long text nodes at word boundaries.
+                    words=sentence.split()
+                    chunk=[]
+                    for word in words:
+                        if chunk and len(pkg.tokenizer.encode(' '.join(chunk+[word])))>350:
+                            pieces.append(pkg.tokenizer.encode(' '.join(chunk)));chunk=[]
+                        chunk.append(word)
+                    if chunk: pieces.append(pkg.tokenizer.encode(' '.join(chunk)))
+                elif tokens: pieces.append(tokens)
+        if not pieces: raise RuntimeError('Tokenizer returned no tokens')
+        prefix=getattr(pkg,'target_prefix','')
+        outputs=self.engines[key].translate_batch(
+            pieces,target_prefix=[[prefix]]*len(pieces) if prefix else None,
+            replace_unknowns=True,max_batch_size=32,beam_size=4,
+            num_hypotheses=1,length_penalty=0.2)
+        decoded=[]
+        for output in outputs:
+            value=pkg.tokenizer.decode(output.hypotheses[0]).strip()
+            if prefix and value.startswith(prefix): value=value[len(prefix):].strip()
+            if not value: raise RuntimeError(f'Empty model output for {key}')
+            decoded.append(value)
+        return ' '.join(decoded)
+
     def source(self,text,default):
         if len(text.split())<3:
             # Common short labels that language detection often misclassifies.
@@ -57,11 +99,11 @@ class Translate:
             if source in ('en','es'): return source
         except Exception: pass
         return default
-    def one(self,raw,target,default):
+    def one(self,raw,target,default,known_source=False):
         if not raw or not raw.strip(): return raw
         value=raw.strip()
         if SKIP.fullmatch(value) or not any(c.isalpha() for c in value): return raw
-        source=self.source(value,default)
+        source=default if known_source else self.source(value,default)
         if source==target: return raw
         key=json.dumps([source,target,value],ensure_ascii=False,separators=(',',':'))
         if key not in self.cache:
@@ -71,10 +113,10 @@ class Translate:
                 # English pivot is explicit and known to be installed.
                 result=value
                 if source=='es' and dest!='en':
-                    result=self.trans.translate(result,'es','en')
-                    result=self.trans.translate(result,'en',dest)
+                    result=self.direct(result,'es','en')
+                    result=self.direct(result,'en',dest)
                 else:
-                    result=self.trans.translate(result,source,dest)
+                    result=self.direct(result,source,dest)
                 if not result or not result.strip(): raise RuntimeError(f'Empty translation: {target}: {value[:80]}')
             self.cache[key]=result
         return raw[:len(raw)-len(raw.lstrip())]+self.cache[key]+raw[len(raw.rstrip()):]
@@ -126,6 +168,92 @@ def consolidate(root):
             el.set('class',' '.join(c for c in (el.get('class') or '').split() if c not in ('es','en')))
             el.attrib.pop('hidden',None)
 
+# Reviewed article-specific pairs. Each prefix identifies an adjacent translation
+# in the exact source, not merely a paragraph in the opposite language.
+REVIEWED_PAIRS={
+'5-chic-table-lamps-cozy-home.html':('en',[
+ '5 Chic Table Lamps for a Cozy Home','The right table lamp','Floral Cordless Table Lamps','Two rechargeable LED','Mercury Glass Table Lamps','An ornate pair','Adjustable Gold Table Lamps','Minimal gold-finish','Stargazer Lily Crystal Lamp','A floral accent lamp','Black Farmhouse Table Lamps','A classic pair of 26.25','These are editorial inspiration']),
+'5-chic-winter-jackets-coats.html':('en',[
+ 'Finding the right jacket','Plaid Sherpa Shacket','A cozy plaid layer','Black Puffer Jacket','A versatile black puffer','Quilted Khaki Jacket','A soft neutral','Burgundy Bouclé Coat','A rich burgundy tone','Camel Coat','A timeless camel outer','Pay attention to shoulder','This article contains Amazon affiliate']),
+'6-smallable-chic-picks.html':('en',[
+ 'Smallable is known','A chic everyday beauty','A refined matte eye','A soft green-water','A versatile printed scarf','Clean, modern sunglasses','A decorative brass frame','What makes this Smallable','Would you choose the beauty']),
+'6-tinacus-shoes-to-elevate-your-wardrobe.html':('en',[
+ '6 TinaCus Shoes to Elevate','A beautiful pair of shoes','Chic Brown Ankle Boots','A clean and timeless','Pearl & Flower Leather Pumps','Deep blue leather pumps','Comfortable Black Cutout Loafers','A comfortable black leather','Embroidered Floral Ankle Boots','Black ankle boots with colorful','Black & Cream Buckle Loafers','A polished black-and-cream','Rhinestone Flower Suede Pumps','Black suede, a colorful','Whether your style leans']),
+'9-smart-chic-finds-small-spaces.html':('en',[
+ '9 Smart & Chic Finds','Thoughtful furniture and clever','Slim Console Table','A slim 40-inch','Beige Accent Chair','A curved cream-beige','TURN-N-TUBE Corner Shelf','An open five-tier','Rustic Floating Shelves','Two 48-inch rustic','Extra-Large Canvas Storage Bags','Two large zippered','Wooden Wall Coat Rack','A brown wall-mounted','Over-the-Door Organizer','An over-the-door beige','23-Quart Storage Bins','A set of three 23-quart','Slim Five-Tier Rolling Storage Cart','A narrow white rolling']),
+'heritage-chic-8-essential-pieces.html':('es',[
+ 'Una falda de cuadros, un blazer','Petite: revisa el largo real','Una pieza con movimiento','Su estampado combina','El corte evasé','La cintura cruzada','Una capa cómoda','Revisa la altura y el contorno','Alternativa casual','Negro y marrón con hebillas','Las imágenes editoriales muestran']),
+'petite-active-chic-5-conjuntos.html':('es',['La ropa cómoda también']),
+}
+
+def merge_reviewed(root,path):
+    name=Path(path).name
+    if name not in REVIEWED_PAIRS:return
+    lang,prefixes=REVIEWED_PAIRS[name]
+    other='es' if lang=='en' else 'en'
+    for prefix in prefixes:
+        candidates=[a for a in root.xpath('//main//*[self::p or self::h1 or self::h2 or self::h3]')
+                    if visible_text(a).startswith(prefix)]
+        if len(candidates)!=1: raise RuntimeError(f'Reviewed bilingual pair changed: {name}: {prefix}')
+        a=candidates[0]; b=a.getnext()
+        if b is None or tag(b) not in ('p','h2','h3') or any(x.xpath('.//a|.//img|.//input') for x in (a,b)):
+            raise RuntimeError(f'Reviewed bilingual pair no longer adjacent: {name}: {prefix}')
+        a.set('data-'+lang,visible_text(a))
+        a.set('data-'+other,visible_text(b))
+        for child in list(a): a.remove(child)
+        a.text=a.get('data-'+lang)
+        remove(b)
+
+
+# Exact bilingual strings identified during the editorial audit. For text-only
+# nodes use the existing single-language label; preserve every anchor destination.
+INLINE_PAIRS={
+ '← Volver a Editorial / Back to Editorial': ('← Volver a Editorial','← Back to Editorial'),
+ '← Back to blog / Volver al blog': ('← Volver al blog','← Back to blog'),
+ '← Back to blog · Volver': ('← Volver al blog','← Back to blog'),
+ '← Volver al inicio / Back home': ('← Volver al inicio','← Back home'),
+ '← Más artículos / More stories': ('← Más artículos','← More stories'),
+ '← More Petite Chic Finds / Más hallazgos': ('← Más hallazgos de Petite Chic Finds','← More Petite Chic Finds'),
+ '← Explore more Petite Chic Finds / Ver más hallazgos': ('← Ver más hallazgos de Petite Chic Finds','← Explore more Petite Chic Finds'),
+ 'Shop / Comprar →': ('Comprar →','Shop →'),
+ 'Shop on Amazon / Comprar en Amazon ↗': ('Comprar en Amazon ↗','Shop on Amazon ↗'),
+ 'Shop on Amazon / Ver en Amazon ↗': ('Ver en Amazon ↗','Shop on Amazon ↗'),
+ 'Shop on Amazon · Ver en Amazon ↗': ('Ver en Amazon ↗','Shop on Amazon ↗'),
+ 'Shop on Amazon / Comprar en Amazon (paid link) →': ('Comprar en Amazon (enlace de afiliada) →','Shop on Amazon (paid link) →'),
+ 'Ver en Amazon · View on Amazon': ('Ver en Amazon','View on Amazon'),
+ 'The 6 Styles · Los 6 Estilos': ('Los 6 estilos','The 6 styles'),
+ 'Which One Is Your Favorite? · ¿Cuál es tu Favorito?': ('¿Cuál es tu favorito?','Which one is your favorite?'),
+ '6 curated finds / 6 hallazgos seleccionados': ('6 hallazgos seleccionados','6 curated finds'),
+ '6 Smallable Chic Picks · 6 Hallazgos Chic': ('6 hallazgos chic de Smallable','6 Smallable Chic Picks'),
+ 'A Chic Mix of Everyday Finds · Una Selección Chic para el Día a Día': ('Una selección chic para el día a día','A chic mix of everyday finds'),
+ 'Petite Styling Notes · Consejos de estilo petite': ('Consejos de estilo petite','Petite styling notes'),
+ 'Cómo combinarlo · How to style it': ('Cómo combinarlo','How to style it'),
+ 'Los 8 hallazgos · The 8 finds': ('Los 8 hallazgos','The 8 finds'),
+ 'La moda no tiene talla · Style has no size': ('La moda no tiene talla','Style has no size'),
+ 'Editorial design inspiration / Ilustración editorial de inspiración.': ('Ilustración editorial de inspiración.','Editorial design inspiration.'),
+ 'Quick visual overview / Vista general de los nueve hallazgos.': ('Vista general de los nueve hallazgos.','Quick visual overview.'),
+ 'Imagen editorial ilustrativa / Editorial inspiration image.': ('Imagen editorial ilustrativa.','Editorial inspiration image.'),
+ 'Editorial styling illustration, not official product photography. / Ilustración editorial de inspiración, no son fotografías oficiales de los productos.': ('Ilustración editorial de inspiración, no son fotografías oficiales de los productos.','Editorial styling illustration, not official product photography.'),
+ 'Moda & Estilo · Fashion & Style': ('Moda y estilo','Fashion & style'),
+ 'Privacy / Privacidad': ('Privacidad','Privacy'),
+ 'HOME & DECOR · HOGAR CHIC · AMAZON FINDS': ('HOGAR CHIC · HALLAZGOS DE AMAZON','HOME & DECOR · AMAZON FINDS'),
+ 'HOME & GIFTS · HOGAR Y REGALOS': ('HOGAR Y REGALOS','HOME & GIFTS'),
+ 'HOME & DECOR · SMALL SPACE LIVING · HOGAR CHIC': ('HOGAR CHIC · ESPACIOS PEQUEÑOS','HOME & DECOR · SMALL SPACE LIVING'),
+ 'Home & Decor · Hallazgos para el hogar': ('Hallazgos para el hogar','Home & Decor'),
+ 'LCZVAVA · Romantic & cozy / Romántico y acogedor': ('LCZVAVA · Romántico y acogedor','LCZVAVA · Romantic & cozy'),
+ 'Hamucd · Classic glamour / Elegancia clásica': ('Hamucd · Elegancia clásica','Hamucd · Classic glamour'),
+ 'JUNNAI · Modern & minimal / Moderno y minimalista': ('JUNNAI · Moderno y minimalista','JUNNAI · Modern & minimal'),
+ 'MMHF · Floral statement / Acento floral': ('MMHF · Acento floral','MMHF · Floral statement'),
+ 'Terpsichore · Farmhouse charm / Encanto farmhouse': ('Terpsichore · Encanto farmhouse','Terpsichore · Farmhouse charm'),
+}
+def inline_reviewed(root):
+    for el in root.xpath('//a|//p|//h1|//h2|//h3|//figcaption|//span|//small'):
+        if len(el) or el.get('data-es'):continue
+        pair=INLINE_PAIRS.get(visible_text(el))
+        if pair:
+            el.set('data-es',pair[0]);el.set('data-en',pair[1])
+
+
 def clean(root, path):
     for el in list(root.xpath('//*[@id="pcf-more-languages"]|//*[@data-set-lang]|//*[@data-lang and (self::button or self::select)]|//*[contains(concat(" ",normalize-space(@class)," ")," lang-switch ") or contains(concat(" ",normalize-space(@class)," ")," lang-toggle ")]')):
         if el.getparent() is not None: remove(el)
@@ -135,7 +263,9 @@ def clean(root, path):
         if re.search(r'(?:^|/)script\.js(?:\?|$)',src) or src == '/locale.js' or 'const note=document.createElement' in txt or 'data-set-lang' in txt or 'function setLanguage(lang)' in txt or "querySelectorAll('[data-lang]')" in txt or "const toggle=document.getElementById('pcf-search-toggle')" in txt:
             remove(el)
     root.xpath('//body')[0].attrib.pop('data-language',None)
+    merge_reviewed(root,path)
     consolidate(root)
+    inline_reviewed(root)
     # Drop standalone language siblings that duplicate a paired paragraph. Keep
     # semantically distinct paragraphs, links, headings, and all images.
     for el in root.xpath('//*[@data-pcf-source]'): el.attrib.pop('hidden',None)
@@ -181,7 +311,7 @@ def translate_document(root,target,t,default):
             el.text=existing
         elif el.get('data-en') and el.get('data-es') and not el.xpath('.//img|.//svg|.//a|.//input'):
             for child in list(el): el.remove(child)
-            el.text=t.one(el.get('data-en'),target,'en')
+            el.text=t.one(el.get('data-en'),target,'en',known_source=True)
         else:
             if el.text and el.text.strip(): el.text=t.one(el.text,target,lang)
             for child in el:
