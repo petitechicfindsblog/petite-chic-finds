@@ -9,7 +9,7 @@ from lxml import html, etree
 
 LANGS=('es','en','fr','it','ko','zh-CN')
 DOMAIN='https://petitechicfinds.com'
-INVALID_COPY=re.compile(r'\[(?:es|en|fr|it|ko|zh-CN)\]\s|原始内容存档于|页面存档备份|宠物|애완\s*동물|\bpet fashion\b|\bmode animalière\b|\bmoda animale domestico\b|\bpetitecricfinds\.com\b|\bpeitecriticfinds\.com\b',re.I)
+INVALID_COPY=re.compile(r'\[(?:es|en|fr|it|ko|zh-CN)\]\s|原始内容存档于|页面存档备份|宠物|애완\s*동물|\bpet fashion\b|\bmode animalière\b|\bmoda animale domestico\b|몸집이 작은 Chic 찾기|Petite Chic 찾기|小奇奇发现|小奇奇·芬奇|FINANZIAMENTO CHICATO PETITE|tetas del tobillo|\\fn黑体|\bpetitecricfinds\.com\b|\bpeitecriticfinds\.com\b',re.I)
 def parse(p):return html.parse(str(p),parser=html.HTMLParser(encoding='utf-8')).getroot()
 def text(e):return ' '.join(e.text_content().split())
 def external(doc):
